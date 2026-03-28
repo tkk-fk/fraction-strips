@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ぶんすうの おおきさ くらべ</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  font-family:'Zen Maru Gothic',sans-serif;
+  background:#EEF4FF;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:14px 12px 52px;
+  gap:12px;
+  overflow-x:hidden;
+  /* ページ全体のピンチズームを抑制しつつ縦スクロールは許可 */
+  touch-action:pan-y;
+  -webkit-user-select:none;
+  user-select:none;
+}
+
+h1{
+  font-size:clamp(1.1rem,5vw,1.5rem);
+  color:#1a1a2e;
+  text-align:center;
+  margin-top:4px;
+  letter-spacing:.02em;
+}
+
+.subtitle{
+  font-size:.78rem;
+  color:#777;
+  text-align:center;
+  margin-top:-4px;
+}
+
+/* ===== FRAME ===== */
+#frame-wrap{width:100%;max-width:560px}
+
+#frame{
+  width:100%;
+  border:3px solid #222;
+  border-radius:4px;
+  overflow:hidden;
+  background:#fff;
+}
+
+.row{
+  display:flex;
+  height:68px;
+  border-bottom:2px solid #222;
+  position:relative;
+}
+.row:last-child{border-bottom:none}
+
+.tile{
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-right:2px solid rgba(0,0,0,.2);
+  flex-shrink:0;
+  position:relative;
+  overflow:hidden;
+  touch-action:none;
+}
+.tile:last-child{border-right:none}
+
+.row-empty{flex:1;background:#fff}
+
+#frame-hint{
+  height:68px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#ccc;
+  font-size:.85rem;
+}
+
+/* ===== CONTROLS ===== */
+#controls{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:center;
+  width:100%;
+  max-width:560px;
+}
+
+.btn{
+  padding:12px 22px;
+  min-height:48px;    /* 最低タッチターゲット */
+  border:none;
+  border-radius:999px;
+  font-family:inherit;
+  font-size:.9rem;
+  font-weight:700;
+  cursor:pointer;
+  touch-action:manipulation;   /* ダブルタップズームを防止 */
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .12s,box-shadow .12s;
+  box-shadow:0 3px 0 rgba(0,0,0,.18);
+}
+.btn:active{
+  transform:translateY(2px);
+  box-shadow:0 1px 0 rgba(0,0,0,.18);
+  filter:brightness(.88);
+}
+#btn-new{background:#43A047;color:#fff}
+#btn-undo{background:#FB8C00;color:#fff}
+#btn-clear{background:#E53935;color:#fff}
+
+/* ===== PALETTE ===== */
+#pal-wrap{
+  width:100%;
+  max-width:560px;
+  background:#fff;
+  border-radius:16px;
+  padding:12px 10px 10px;
+  box-shadow:0 2px 16px rgba(0,0,0,.09);
+}
+
+#pal-hint{
+  font-size:.78rem;
+  color:#aaa;
+  text-align:center;
+  margin-bottom:9px;
+}
+
+#palette{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+
+.ptile{
+  height:64px;
+  min-width:48px;   /* 最低タッチターゲット幅 */
+  min-height:48px;  /* 最低タッチターゲット高さ */
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:8px;
+  border:2px solid rgba(0,0,0,.14);
+  cursor:pointer;
+  touch-action:manipulation;   /* ダブルタップズーム防止・シングルタップを即時認識 */
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .12s,box-shadow .12s;
+  position:relative;
+  box-shadow:0 3px 0 rgba(0,0,0,.15);
+}
+.ptile:hover{transform:translateY(-3px);box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.ptile:active{
+  transform:scale(.89) translateY(2px);
+  box-shadow:0 1px 0 rgba(0,0,0,.15);
+  filter:brightness(.88);
+}
+
+/* Fraction text */
+.frac{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  font-weight:900;
+  color:rgba(0,0,0,.72);
+  line-height:1.1;
+}
+.frac .fn{
+  border-bottom:2px solid rgba(0,0,0,.58);
+  padding:0 2px;
+  line-height:1.15;
+}
+.frac .fd{
+  padding:0 2px;
+  line-height:1.15;
+}
+
+/* Row full indicator */
+.row-full-indicator{
+  position:absolute;
+  right:6px;
+  top:50%;
+  transform:translateY(-50%);
+  font-size:1rem;
+  opacity:.55;
+  pointer-events:none;
+}
+
+/* Animations */
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  15%{transform:translateX(-8px)}
+  35%{transform:translateX(8px)}
+  55%{transform:translateX(-5px)}
+  75%{transform:translateX(5px)}
+}
+.shake{animation:shake .32s ease}
+
+@keyframes popIn{
+  from{transform:scaleX(0);opacity:.5}
+  to{transform:scaleX(1);opacity:1}
+}
+.tile-new{
+  transform-origin:left center;
+  animation:popIn .18s ease;
+}
+</style>
+</head>
+<body>
+
+<h1>🔢 ぶんすうの おおきさ くらべ</h1>
+<p class="subtitle">タイルをえらんで、ぶんすうの おおきさを たしかめよう！</p>
+
+<div id="frame-wrap">
+  <div id="frame">
+    <div id="frame-hint">↓ したの タイルをえらんでね！</div>
+  </div>
+</div>
+
+<div id="controls">
+  <button class="btn" id="btn-new">＋ あたらしい行</button>
+  <button class="btn" id="btn-undo">← もどす</button>
+  <button class="btn" id="btn-clear">🗑 ぜんぶけす</button>
+</div>
+
+<div id="pal-wrap">
+  <div id="pal-hint">タイルをクリック（タップ）してならべよう！</div>
+  <div id="palette"></div>
+</div>
+
+<script>
+const FRACS = [
+  { n:1, d:1,  c:'#D81B8E' },
+  { n:1, d:2,  c:'#F44336' },
+  { n:1, d:3,  c:'#FB8C00' },
+  { n:1, d:4,  c:'#FDD835' },
+  { n:1, d:5,  c:'#8BC34A' },
+  { n:1, d:6,  c:'#26C6DA' },
+  { n:1, d:8,  c:'#42A5F5' },
+  { n:1, d:10, c:'#7986CB' },
+  { n:1, d:12, c:'#F06292' },
+];
+
+let rows = [];
+let newTileId = null;
+
+const rsum = r => r.reduce((s, t) => s + t.n / t.d, 0);
+
+function fHTML(n, d, fs) {
+  if (d === 1) {
+    return `<span style="font-size:${fs};font-weight:900;color:rgba(0,0,0,.72)">${n}</span>`;
+  }
+  return `<div class="frac" style="font-size:${fs}">
+    <span class="fn">${n}</span><span class="fd">${d}</span>
+  </div>`;
+}
+
+// ===== Render Frame =====
+function renderFrame() {
+  const frame = document.getElementById('frame');
+  frame.innerHTML = '';
+
+  if (!rows.length) {
+    const hint = document.createElement('div');
+    hint.id = 'frame-hint';
+    hint.textContent = '↓ したの タイルをえらんでね！';
+    frame.appendChild(hint);
+    newTileId = null;
+    return;
+  }
+
+  const fw = frame.clientWidth || 540;
+
+  rows.forEach((row) => {
+    const rd = document.createElement('div');
+    rd.className = 'row';
+
+    row.forEach((t) => {
+      const pct = t.n / t.d * 100;
+      const px  = pct / 100 * fw;
+      const fs  = px > 120 ? '1rem' : px > 70 ? '.85rem' : '.68rem';
+
+      const td = document.createElement('div');
+      td.className = 'tile' + (t.id === newTileId ? ' tile-new' : '');
+      td.style.width      = pct + '%';
+      td.style.background = t.c;
+      td.innerHTML        = fHTML(t.n, t.d, fs);
+      rd.appendChild(td);
+    });
+
+    if (rsum(row) < 1 - 1e-9) {
+      const sp = document.createElement('div');
+      sp.className = 'row-empty';
+      rd.appendChild(sp);
+    } else {
+      const ck = document.createElement('div');
+      ck.className = 'row-full-indicator';
+      ck.textContent = '✓';
+      rd.appendChild(ck);
+    }
+
+    frame.appendChild(rd);
+  });
+
+  newTileId = null;
+}
+
+// ===== Render Palette =====
+function renderPalette() {
+  const pal = document.getElementById('palette');
+  pal.innerHTML = '';
+
+  FRACS.forEach((f, i) => {
+    const pct = f.n / f.d * 100;
+    const fs  = pct >= 25 ? '1rem' : pct >= 10 ? '.85rem' : '.7rem';
+
+    const el = document.createElement('div');
+    el.className = 'ptile';
+    el.style.width      = `calc(${pct}% - 4px)`;
+    el.style.background = f.c;
+    el.innerHTML        = fHTML(f.n, f.d, fs);
+
+    // touch-action:manipulation を使っているため
+    // touchstart/touchend の手動管理は不要。clickだけで全デバイス対応できる。
+    el.addEventListener('click', () => addTile(i));
+
+    pal.appendChild(el);
+  });
+}
+
+// ===== Add Tile =====
+function addTile(i) {
+  const f = FRACS[i];
+
+  if (!rows.length || rsum(rows[rows.length - 1]) >= 1 - 1e-9) {
+    rows.push([]);
+  }
+
+  const last = rows[rows.length - 1];
+  if (rsum(last) + f.n / f.d > 1 + 1e-9) {
+    const el = document.getElementById('frame');
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    return;
+  }
+
+  const id = Date.now() + Math.random();
+  newTileId = id;
+  last.push({ ...f, id });
+  renderFrame();
+}
+
+// ===== Controls =====
+document.getElementById('btn-new').addEventListener('click', () => {
+  if (rows.length && rsum(rows[rows.length - 1]) < 1e-9) return;
+  rows.push([]);
+  renderFrame();
+});
+
+document.getElementById('btn-undo').addEventListener('click', () => {
+  if (!rows.length) return;
+  const last = rows[rows.length - 1];
+  if (!last.length) {
+    rows.pop();
+  } else {
+    last.pop();
+    if (!last.length) rows.pop();
+  }
+  renderFrame();
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  rows = [];
+  renderFrame();
+});
+
+// ===== Init =====
+renderFrame();
+renderPalette();
+window.addEventListener('resize', renderFrame);
+</script>
+</body>
+</html>
